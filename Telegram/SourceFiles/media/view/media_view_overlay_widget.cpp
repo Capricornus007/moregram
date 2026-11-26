@@ -5260,7 +5260,7 @@ void OverlayWidget::startStreamingPlayer(
 		: _photo
 		? _photo->videoStartPosition()
 		: 0;
-	restartAtSeekPosition(_streamedPosition);
+	startStreamingAt(_streamedPosition);
 }
 
 void OverlayWidget::markStreamedReady() {
@@ -5518,6 +5518,9 @@ void OverlayWidget::handleStreamingError(Streaming::Error &&error) {
 		} else {
 			_photo->setVideoPlaybackFailed();
 		}
+	} else if (error == Streaming::Error::LoadFailed) {
+		_frameStepPending = 0;
+		_frameStepThrottle.cancel();
 	}
 	if (canInitStreaming()) {
 		updatePlaybackState();
@@ -5782,7 +5785,7 @@ void OverlayWidget::restartAtProgress(float64 progress) {
 		duration * std::clamp(progress, 0., 1.));
 }
 
-void OverlayWidget::restartAtSeekPosition(crl::time position) {
+void OverlayWidget::startStreamingAt(crl::time position) {
 	Expects(_streamed != nullptr);
 
 	// videoStart already reports the position of a new document
@@ -5836,6 +5839,14 @@ void OverlayWidget::restartAtSeekPosition(crl::time position) {
 	if (reportSeek) {
 		_smtcSink->videoSeeked();
 	}
+}
+
+bool OverlayWidget::streamedDocumentLoadFailed() const {
+	Expects(_streamed != nullptr);
+
+	return _document
+		&& (_streamed->instance.player().failed()
+			== Streaming::Error::LoadFailed);
 }
 
 void OverlayWidget::playbackControlsSeekProgress(crl::time position) {

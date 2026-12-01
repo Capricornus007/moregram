@@ -702,23 +702,18 @@ void Experimental::fillTopBarMenu(const Ui::Menu::MenuCallback &addAction) {
 		[=] {
 			const auto result = ImportOptions(
 				QGuiApplication::clipboard()->text());
-			if (!decoded.ok) {
+			if (result == ImportResult::Invalid) {
 				window->showToast(
 					tr::lng_settings_experimental_toast_import_invalid(tr::now));
 				return;
-			}
-			if (!base::options::deserialize(decoded.json)) {
-					tr::lng_settings_experimental_toast_import_unsupported(tr::now));
-			_reloadOptionsRequests.fire({});
-				tr::lng_settings_experimental_toast_import_success(tr::now));
-			if (result == ImportResult::Invalid) {
-				window->show(Box(ImportOptionsBox, window, reload));
 			} else if (result == ImportResult::Unsupported) {
-				window->showToast(u"Experimental settings code is valid"
-					", but data format is not supported."_q);
-			reload();
-			window->showToast(u"Experimental settings imported "
-				"from code in clipboard."_q);
+				window->showToast(
+					tr::lng_settings_experimental_toast_import_unsupported(tr::now));
+				return;
+			}
+			_reloadOptionsRequests.fire({});
+			window->showToast(
+				tr::lng_settings_experimental_toast_import_success(tr::now));
 		},
 		&st::menuIconImportTheme);
 }

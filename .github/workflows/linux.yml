@@ -107,8 +107,11 @@ jobs:
         run: |
           sudo apt update
           curl -sSL https://install.python-poetry.org | python3 -
-          curl -sSL https://github.com/ccache/ccache/releases/download/v4.13.6/ccache-4.13.6-linux-x86_64-glibc.tar.xz \
-          | sudo tar xJ -C /usr/local/bin --strip-components=1 ccache-4.13.6-linux-x86_64-glibc/ccache
+          curl -fSL --retry 5 --retry-delay 3 --retry-all-errors --connect-timeout 30 \
+            'https://github.com/ccache/ccache/releases/download/v4.13.6/ccache-4.13.6-linux-x86_64-glibc.tar.xz' \
+            -o "$RUNNER_TEMP/ccache.tar.xz"
+          xz -t "$RUNNER_TEMP/ccache.tar.xz"
+          sudo tar xJ -C /usr/local/bin --strip-components=1 -f "$RUNNER_TEMP/ccache.tar.xz" ccache-4.13.6-linux-x86_64-glibc/ccache
           echo "CCACHE_DIR=$RUNNER_TEMP/.tdesktop-cache" >> $GITHUB_ENV
           cd Telegram/build/docker/centos_env
           poetry install

@@ -495,6 +495,7 @@ public:
 	[[nodiscard]] Api::BotInfoLocalizations &botInfoLocalizations();
 
 	void updatePrivacyLastSeens();
+	void refreshFavedStickers();
 
 	static constexpr auto kJoinErrorDuration = 5 * crl::time(1000);
 

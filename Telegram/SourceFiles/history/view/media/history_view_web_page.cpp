@@ -418,9 +418,10 @@ QSize WebPage::countOptimalSize() {
 	// Detect _openButtonWidth before counting paddings.
 	const auto mediaEditor = (_parent->context() == Context::MediaEditor);
 	_openButton = Ui::Text::String();
-if (!mediaEditor
+	if ((!mediaEditor || _data->siteName == "Ad")
 		&& (_data->iv != nullptr || _data->siteName == "Ad")
-		&& HasButton(_data)) { || if ((_data->siteName == "Ad")		const auto context = Core::TextContext({
+		&& HasButton(_data)) {
+		const auto context = Core::TextContext({
 			.session = &_data->session(),
 			.customEmojiLoopLimit = 1,
 			});

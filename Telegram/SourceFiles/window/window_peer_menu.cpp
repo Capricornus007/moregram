@@ -319,6 +319,7 @@ private:
 	void fillArchiveActions();
 	void fillSavedSublistActions();
 	void fillContextMenuActions();
+	void fillSearchResultMenuActions();
 	void fillMonoforumPeerActions();
 
 	void addHidePromotion();
@@ -1819,6 +1820,7 @@ void Filler::fill() {
 	case Section::WelcomeMessages: fillWelcomeMessagesActions(); break;
 	case Section::ContextMenu:
 	case Section::SubsectionTabsMenu: fillContextMenuActions(); break;
+	case Section::SearchResultMenu: fillSearchResultMenuActions(); break;
 	case Section::SavedSublist: fillMonoforumPeerActions(); break;
 	default: Unexpected("_request.section in Filler::fill.");
 	}
@@ -2034,6 +2036,21 @@ void Filler::fillContextMenuActions() {
 	addDeleteChat();
 	addLeaveChat();
 	addDeleteTopic();
+}
+
+void Filler::fillSearchResultMenuActions() {
+	const auto history = _request.key.history();
+	const auto channel = history ? history->peer->asChannel() : nullptr;
+	if (!history
+		|| (channel && !channel->amIn() && !history->inChatList())) {
+		return;
+	} else if (!history->folderKnown()) {
+		history->owner().histories().requestDialogEntry(history);
+		return;
+	}
+	addToggleArchive();
+	addToggleMuteSubmenu(false);
+	addToggleFolder();
 }
 
 void Filler::fillHistoryActions() {

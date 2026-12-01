@@ -9,8 +9,17 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "base/platform/win/base_windows_safe_library.h"
 
+#include <exdisp.h>
+#include <servprov.h>
+#include <shldisp.h>
+
 #include <limits>
 #include <memory>
+#include <wrl/client.h>
+
+#ifdef ShellExecute
+#undef ShellExecute // shellapi.h would rename the IShellDispatch2 method
+#endif // ShellExecute
 
 bool _debug = false;
 
@@ -207,6 +216,29 @@ DWORD FinishUpdateProcess(DWORD processId, ULONGLONG creationTime) {
 		: GetLastError();
 }
 
+// WHY: the parent keeps running while a privileged install copies, and
+// Windows cannot overwrite a mapped image or library, only rename it, so a
+// shared target moves aside and the leftover goes with the next reboot.
+bool ReplaceSharedFile(const wstring &from, const wstring &to) {
+	const auto fresh = to + L".new";
+	const auto aside = to + L".old";
+	DeleteFile(fresh.c_str());
+	if (!CopyFile(from.c_str(), fresh.c_str(), FALSE)) {
+		return false;
+	}
+	DeleteFile(aside.c_str());
+	if (!MoveFileEx(to.c_str(), aside.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+		DeleteFile(fresh.c_str());
+		return false;
+	} else if (!MoveFileEx(fresh.c_str(), to.c_str(), 0)) {
+		MoveFileEx(aside.c_str(), to.c_str(), 0);
+		DeleteFile(fresh.c_str());
+		return false;
+	}
+	MoveFileEx(aside.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
+	return true;
+}
+
 void fullClearPath(const wstring &dir) {
 	WCHAR path[4096];
 	memcpy(path, dir.c_str(), (dir.size() + 1) * sizeof(WCHAR));
@@ -233,6 +265,140 @@ void delFolder() {
 	fullClearPath(delPathOld);
 	fullClearPath(delPath);
 	RemoveDirectory(delFolder.c_str());
+}
+
+bool MigrateShortcuts(const wstring &oldPath, const wstring &newPath) {
+	const auto initialized = CoInitialize(nullptr);
+	if (FAILED(initialized)) {
+		return false;
+	}
+	auto success = true;
+	auto dirs = deque<wstring>();
+	for (const auto folder : { CSIDL_DESKTOPDIRECTORY, CSIDL_COMMON_DESKTOPDIRECTORY,
+			CSIDL_PROGRAMS, CSIDL_COMMON_PROGRAMS, CSIDL_STARTUP, CSIDL_SENDTO,
+			CSIDL_APPDATA }) {
+		WCHAR path[MAX_PATH] = {};
+		if (SUCCEEDED(SHGetFolderPath(nullptr, folder, nullptr, SHGFP_TYPE_CURRENT, path))) {
+			dirs.push_back(wstring(path) + (folder == CSIDL_APPDATA
+				? L"\\Microsoft\\Internet Explorer\\Quick Launch"
+				: L""));
+		}
+	}
+	while (!dirs.empty()) {
+		const auto dir = dirs.front();
+		dirs.pop_front();
+		auto data = WIN32_FIND_DATA();
+		const auto find = FindFirstFile((dir + L"\\*").c_str(), &data);
+		if (find == INVALID_HANDLE_VALUE) {
+			continue;
+		}
+		do {
+			const auto name = wstring(data.cFileName);
+			if (name == L"." || name == L".."
+				|| (data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
+				continue;
+			}
+			const auto path = dir + L"\\" + name;
+			if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+				dirs.push_back(path);
+				continue;
+			} else if (!equal(PathFindExtension(name.c_str()), L".lnk")) {
+				continue;
+			}
+			auto link = Microsoft::WRL::ComPtr<IShellLink>();
+			auto file = Microsoft::WRL::ComPtr<IPersistFile>();
+			WCHAR target[MAX_PATH] = {};
+			if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr,
+					CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&link)))
+				|| FAILED(link.As(&file))
+				|| FAILED(file->Load(path.c_str(), STGM_READ))
+				|| FAILED(link->GetPath(target, MAX_PATH, nullptr, SLGP_RAWPATH))
+				|| !equal(target, oldPath)) {
+				continue;
+			}
+			WCHAR icon[MAX_PATH] = {};
+			auto index = 0;
+			const auto changeIcon = SUCCEEDED(link->GetIconLocation(icon, MAX_PATH, &index))
+				&& equal(icon, oldPath);
+			if (FAILED(link->SetPath(newPath.c_str()))
+				|| (changeIcon && FAILED(link->SetIconLocation(newPath.c_str(), index)))
+				|| FAILED(file->Save(path.c_str(), TRUE))) {
+				writeLog(L"Could not migrate shortcut: " + path);
+				success = false;
+			}
+		} while (FindNextFile(find, &data));
+		FindClose(find);
+	}
+	CoUninitialize();
+	return success;
+}
+
+bool MigrateRegisteredPath(
+		const wstring &keyPath,
+		const WCHAR *valueName,
+		const wstring &oldPath,
+		const wstring &newPath) {
+	auto key = HKEY();
+	if (RegOpenKeyEx(HKEY_CURRENT_USER, keyPath.c_str(), 0,
+			KEY_QUERY_VALUE | KEY_SET_VALUE, &key) != ERROR_SUCCESS) {
+		return true;
+	}
+	WCHAR buffer[32768] = {};
+	auto size = DWORD(sizeof(buffer) - sizeof(WCHAR));
+	auto type = DWORD();
+	auto success = true;
+	if (RegQueryValueEx(key, valueName, nullptr, &type,
+			reinterpret_cast<BYTE*>(buffer), &size) == ERROR_SUCCESS
+		&& type == REG_SZ) {
+		auto value = wstring(buffer);
+		const auto offset = !value.empty() && value.front() == L'"' ? 1 : 0;
+		const auto end = offset + oldPath.size();
+		if (equal(value.substr(offset, oldPath.size()), oldPath)
+			&& (value.size() == end || value[end] == L'"'
+				|| value[end] == L',' || value[end] == L' ')) {
+			value.replace(offset, oldPath.size(), newPath);
+			success = RegSetValueEx(key, valueName, 0, REG_SZ,
+				reinterpret_cast<const BYTE*>(value.c_str()),
+				DWORD((value.size() + 1) * sizeof(WCHAR))) == ERROR_SUCCESS;
+		}
+	}
+	RegCloseKey(key);
+	return success;
+}
+
+bool MigrateInstalledName() {
+	const auto oldPath = updateTo + L"Telegram.exe";
+	const auto newPath = updateTo + L"64Gram.exe";
+	const auto attributes = GetFileAttributes(newPath.c_str());
+	if (attributes == INVALID_FILE_ATTRIBUTES
+		|| (attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT))) {
+		return false;
+	}
+	auto success = MigrateShortcuts(oldPath, newPath);
+	for (const auto scheme : { L"tg", L"64Gram.tg", L"ton", L"tdesktop.ton",
+			L"tonsite", L"tdesktop.tonsite" }) {
+		for (const auto suffix : { L"\\shell\\open\\command", L"\\DefaultIcon" }) {
+			if (!MigrateRegisteredPath(wstring(L"Software\\Classes\\") + scheme + suffix,
+					nullptr, oldPath, newPath)) {
+				success = false;
+			}
+		}
+	}
+	if (!MigrateRegisteredPath(
+			L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\"
+			L"{9DB6C981-7FD2-41B5-AEF2-20C933FD3F21}_is1",
+			L"DisplayIcon", oldPath, newPath)) {
+		success = false;
+	}
+	if (!success) {
+		writeLog(L"Keeping the old executable because some launch paths could not be migrated.");
+		return false;
+	}
+	if (!DeleteFile(oldPath.c_str()) && GetLastError() != ERROR_FILE_NOT_FOUND) {
+		writeLog(FormatUpdateError(L"Could not remove the old executable", GetLastError()));
+		return false;
+	}
+	return true;
 }
 
 DWORD versionNum = 0, versionLen = 0, readLen = 0;
@@ -277,6 +443,7 @@ bool update() {
 	dirs.push_back(updDir);
 
 	deque<wstring> from, to, forcedirs;
+	auto renamed = false;
 
 	do {
 		wstring dir = dirs.front();
@@ -317,6 +484,12 @@ bool update() {
 					writeLog(L"Error: bad update, has Updater.exe! '" + tofname + L"' equal '" + updaterName + L"'");
 					delFolder();
 					return false;
+				} else if (equal(tofname, updateTo + L"64Gram.exe")) {
+					if (equal(exeName, L"Telegram.exe") || equal(exeName, L"64Gram.exe")) {
+						renamed = true;
+					} else {
+						tofname = updateTo + exeName;
+					}
 				} else if (equal(tofname, updateTo + L"Telegram.exe") && exeName != L"Telegram.exe") {
 					wstring fullBinaryPath = updateTo + exeName;
 					writeLog(L"Target binary found: '" + tofname + L"', changing to '" + fullBinaryPath + L"'");
@@ -359,23 +532,31 @@ bool update() {
 	for (size_t i = 0; i < from.size(); ++i) {
 		wstring fname = from[i], tofname = to[i];
 		BOOL copyResult;
+		auto movedAside = false;
 		do {
 			writeLog(L"Copying file '" + fname + L"' to '" + tofname + L"'..");
 			int copyTries = 0;
 			auto errorCode = DWORD(0);
 			do {
 				copyResult = CopyFile(fname.c_str(), tofname.c_str(), FALSE);
-				if (!copyResult) {
-					errorCode = GetLastError();
-					++copyTries;
-					Sleep(100);
-				} else {
+				if (copyResult) {
 					break;
 				}
+				errorCode = GetLastError();
+				if (errorCode == ERROR_SHARING_VIOLATION
+					&& !movedAside
+					&& ReplaceSharedFile(fname, tofname)) {
+					movedAside = true;
+					copyResult = TRUE;
+					writeLog(L"Replaced the shared target aside: " + tofname);
+					break;
+				}
+				++copyTries;
+				Sleep(100);
 			} while (copyTries < 100);
 			if (!copyResult) {
 				const auto error = FormatUpdateError(
-					L"Failed to update Telegram :(\nCould not copy:\n"
+					L"Failed to update 64Gram :(\nCould not copy:\n"
 						+ fname + L"\nTo:\n" + tofname,
 					errorCode);
 				writeLog(error);
@@ -391,6 +572,12 @@ bool update() {
 		} while (!copyResult);
 	}
 
+	if (renamed) {
+		exeName = L"64Gram.exe";
+		if (!MigrateInstalledName()) {
+			writeLog(L"Executable name migration needs a retry.");
+		}
+	}
 	writeLog(L"Update succeed! Clearing folder..");
 	delFolder();
 	return true;
@@ -422,8 +609,8 @@ void updateRegistry() {
 					if (PathCanonicalize(exp, locationStr)) {
 						memcpy(locationStr, exp, bufSize * sizeof(WCHAR));
 						if (GetFullPathName(L".", bufSize, exp, 0) < bufSize) {
-							wstring installpath = locationStr, mypath = exp;
-							if (installpath == mypath + L"\\" || true) { // always update reg info, if we found it
+							wstring installpath = locationStr;
+							if (equal(installpath, updateTo) || equal(installpath + L"\\", updateTo)) {
 								WCHAR nameStr[bufSize], dateStr[bufSize], publisherStr[bufSize], icongroupStr[bufSize];
 								SYSTEMTIME stLocalTime;
 								GetLocalTime(&stLocalTime);
@@ -451,6 +638,177 @@ void updateRegistry() {
 	}
 }
 
+namespace {
+
+struct ComReleaser {
+	void operator()(IUnknown *object) const;
+};
+
+struct BstrDeleter {
+	void operator()(OLECHAR *string) const;
+};
+
+template <typename Interface>
+using ComPtr = std::unique_ptr<Interface, ComReleaser>;
+
+using Bstr = std::unique_ptr<OLECHAR, BstrDeleter>;
+
+void ComReleaser::operator()(IUnknown *object) const {
+	object->Release();
+}
+
+void BstrDeleter::operator()(OLECHAR *string) const {
+	SysFreeString(string);
+}
+
+template <typename Interface>
+[[nodiscard]] ComPtr<Interface> ComQuery(IUnknown *object, REFIID iid) {
+	auto result = (void*)nullptr;
+	if (!object
+		|| FAILED(object->QueryInterface(iid, &result))
+		|| !result) {
+		return nullptr;
+	}
+	return ComPtr<Interface>(static_cast<Interface*>(result));
+}
+
+[[nodiscard]] VARIANT BstrVariant(const Bstr &string) {
+	auto result = VARIANT();
+	result.vt = VT_BSTR;
+	result.bstrVal = string.get();
+	return result;
+}
+
+// WHY: the elevated updater must start the new version with the user's
+// token without trusting the user-writable working directory; the desktop
+// view's automation object lives in the user's own unelevated explorer.exe.
+[[nodiscard]] ComPtr<IShellDispatch2> DesktopShellDispatch() {
+	auto windowsRaw = (void*)nullptr;
+	if (FAILED(CoCreateInstance(
+			CLSID_ShellWindows,
+			nullptr,
+			CLSCTX_LOCAL_SERVER,
+			IID_IShellWindows,
+			&windowsRaw))
+		|| !windowsRaw) {
+		writeLog(L"Error: could not reach the shell windows.");
+		return nullptr;
+	}
+	const auto windows = ComPtr<IShellWindows>(
+		static_cast<IShellWindows*>(windowsRaw));
+
+	auto location = VARIANT();
+	location.vt = VT_I4;
+	location.lVal = CSIDL_DESKTOP;
+	auto root = VARIANT();
+	root.vt = VT_EMPTY;
+	auto hwnd = long(0);
+	auto desktopRaw = (IDispatch*)nullptr;
+	if (FAILED(windows->FindWindowSW(
+			&location,
+			&root,
+			SWC_DESKTOP,
+			&hwnd,
+			SWFO_NEEDDISPATCH,
+			&desktopRaw))
+		|| !desktopRaw) {
+		writeLog(L"Error: could not find the desktop window.");
+		return nullptr;
+	}
+	const auto desktop = ComPtr<IDispatch>(desktopRaw);
+
+	const auto provider = ComQuery<IServiceProvider>(
+		desktop.get(),
+		IID_IServiceProvider);
+	auto browserRaw = (void*)nullptr;
+	if (!provider
+		|| FAILED(provider->QueryService(
+			SID_STopLevelBrowser,
+			IID_IShellBrowser,
+			&browserRaw))
+		|| !browserRaw) {
+		writeLog(L"Error: could not reach the desktop browser.");
+		return nullptr;
+	}
+	const auto browser = ComPtr<IShellBrowser>(
+		static_cast<IShellBrowser*>(browserRaw));
+
+	auto viewRaw = (IShellView*)nullptr;
+	if (FAILED(browser->QueryActiveShellView(&viewRaw)) || !viewRaw) {
+		writeLog(L"Error: could not reach the desktop view.");
+		return nullptr;
+	}
+	const auto view = ComPtr<IShellView>(viewRaw);
+
+	auto backgroundRaw = (void*)nullptr;
+	if (FAILED(view->GetItemObject(
+			SVGIO_BACKGROUND,
+			IID_IDispatch,
+			&backgroundRaw))
+		|| !backgroundRaw) {
+		writeLog(L"Error: could not reach the desktop automation object.");
+		return nullptr;
+	}
+	const auto background = ComPtr<IDispatch>(
+		static_cast<IDispatch*>(backgroundRaw));
+
+	const auto folderView = ComQuery<IShellFolderViewDual>(
+		background.get(),
+		IID_IShellFolderViewDual);
+	auto applicationRaw = (IDispatch*)nullptr;
+	if (!folderView
+		|| FAILED(folderView->get_Application(&applicationRaw))
+		|| !applicationRaw) {
+		writeLog(L"Error: could not reach the desktop shell application.");
+		return nullptr;
+	}
+	const auto application = ComPtr<IDispatch>(applicationRaw);
+
+	auto result = ComQuery<IShellDispatch2>(
+		application.get(),
+		IID_IShellDispatch2);
+	if (!result) {
+		writeLog(L"Error: the desktop shell application is not scriptable.");
+	}
+	return result;
+}
+
+[[nodiscard]] bool LaunchUnelevated(
+		const wstring &executable,
+		const wstring &arguments,
+		const wstring &directory) {
+	const auto shell = DesktopShellDispatch();
+	if (!shell) {
+		return false;
+	}
+	const auto file = Bstr(SysAllocString(executable.c_str()));
+	const auto parameters = Bstr(SysAllocString(arguments.c_str()));
+	const auto folder = Bstr(SysAllocString(directory.c_str()));
+	const auto operation = Bstr(SysAllocString(L"open"));
+	if (!file || !parameters || !folder || !operation) {
+		writeLog(L"Error: could not allocate the launch strings.");
+		return false;
+	}
+	auto show = VARIANT();
+	show.vt = VT_I4;
+	show.lVal = SW_SHOWNORMAL;
+	const auto result = shell->ShellExecute(
+		file.get(),
+		BstrVariant(parameters),
+		BstrVariant(folder),
+		BstrVariant(operation),
+		show);
+	if (result != S_OK) {
+		writeLog(FormatUpdateError(
+			L"The desktop shell did not execute the new version.",
+			DWORD(result)));
+		return false;
+	}
+	return true;
+}
+
+} // namespace
+
 int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE prevInstance, LPWSTR cmdParamarg, int cmdShow) {
 	base::Platform::InitDynamicLibraries();
 
@@ -466,7 +824,9 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE prevInstance, LPWSTR cmdPara
 	auto processCreated = ULONGLONG(0);
 	auto processArgumentsValid = true;
 
+	bool migrateOnly = false;
 	bool needupdate = false, autostart = false, debug = false, writeprotected = false, startintray = false;
+	bool justupdate = false, updated = false;
 	const auto args = CommandLineToArgvW(GetCommandLine(), &argsCount);
 	const auto argsGuard = std::unique_ptr<void, decltype(&LocalFree)>(
 		args,
@@ -476,6 +836,8 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE prevInstance, LPWSTR cmdPara
 			writeLog(std::wstring(L"Argument: ") + args[i]);
 			if (equal(args[i], L"-update")) {
 				needupdate = true;
+			} else if (equal(args[i], L"-migrate")) {
+				migrateOnly = true;
 			} else if (equal(args[i], L"-finishprocess")) {
 				if (processId
 					|| i + 2 >= argsCount
@@ -491,6 +853,8 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE prevInstance, LPWSTR cmdPara
 				}
 			} else if (equal(args[i], L"-autostart")) {
 				autostart = true;
+			} else if (equal(args[i], L"-justupdate")) {
+				justupdate = true;
 			} else if (equal(args[i], L"-debug")) {
 				debug = _debug = true;
 				openLog();
@@ -516,14 +880,14 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE prevInstance, LPWSTR cmdPara
 				exeName = args[i];
 				for (int j = 0, l = exeName.size(); j < l; ++j) {
 					if (exeName[j] == L'/' || exeName[j] == L'\\') {
-						exeName = L"Telegram.exe";
+						exeName = L"64Gram.exe";
 						break;
 					}
 				}
 			}
 		}
 		if (exeName.empty()) {
-			exeName = L"Telegram.exe";
+			exeName = L"64Gram.exe";
 		}
 		if (!processArgumentsValid) {
 			writeLog(L"Invalid update process arguments; "
@@ -544,6 +908,11 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE prevInstance, LPWSTR cmdPara
 					updateTo = updaterDir;
 				}
 				writeLog(L"Update to: " + updateTo);
+				if (migrateOnly) {
+					const auto migrated = MigrateInstalledName();
+					closeLog();
+					return migrated ? 0 : 1;
+				}
 				if (needupdate && processId && processArgumentsValid) {
 					const auto error = FinishUpdateProcess(
 						processId,
@@ -555,6 +924,7 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE prevInstance, LPWSTR cmdPara
 					}
 				}
 				if (needupdate && update()) {
+					updated = true;
 					updateRegistry();
 				}
 				if (writeprotected) { // if we can't clear all tupdates\ready (Updater.exe is there) - clear only version
@@ -586,47 +956,20 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE prevInstance, LPWSTR cmdPara
 	}
 	writeLog(L"Result arguments: " + targs);
 
-	bool executed = false;
-	if (writeprotected) { // run un-elevated
-		writeLog(L"Trying to run un-elevated by temp.lnk");
+	bool executed = justupdate;
+	if (justupdate) {
+		writeLog(L"Just updating, the parent relaunches..");
+	} else if (writeprotected) { // run un-elevated
+		writeLog(L"Trying to run un-elevated through the desktop shell..");
 
 		HRESULT hres = CoInitialize(0);
 		if (SUCCEEDED(hres)) {
-			IShellLink* psl;
-			HRESULT hres = CoCreateInstance(CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER, IID_IShellLink, (LPVOID*)&psl);
-			if (SUCCEEDED(hres)) {
-				IPersistFile* ppf;
-
-				wstring exe = updateTo + exeName, dir = updateTo;
-				psl->SetArguments((targs.size() ? targs.substr(1) : targs).c_str());
-				psl->SetPath(exe.c_str());
-				psl->SetWorkingDirectory(dir.c_str());
-				psl->SetDescription(L"");
-
-				hres = psl->QueryInterface(IID_IPersistFile, (LPVOID*)&ppf);
-
-				if (SUCCEEDED(hres)) {
-					wstring lnk = L"tupdates\\temp\\temp.lnk";
-					hres = ppf->Save(lnk.c_str(), TRUE);
-					if (!SUCCEEDED(hres)) {
-						lnk = L"tupdates\\ready\\temp.lnk"; // old
-						hres = ppf->Save(lnk.c_str(), TRUE);
-					}
-					ppf->Release();
-
-					if (SUCCEEDED(hres)) {
-						writeLog(L"Executing un-elevated through link..");
-						ShellExecute(0, 0, L"explorer.exe", lnk.c_str(), 0, SW_SHOWNORMAL);
-						executed = true;
-					} else {
-						writeLog(L"Error: ppf->Save failed");
-					}
-				} else {
-					writeLog(L"Error: Could not create interface IID_IPersistFile");
-				}
-				psl->Release();
-			} else {
-				writeLog(L"Error: could not create instance of IID_IShellLink");
+			executed = LaunchUnelevated(
+				updateTo + exeName,
+				targs.size() ? targs.substr(1) : targs,
+				updateTo);
+			if (executed) {
+				writeLog(L"Executed un-elevated through the desktop shell.");
 			}
 			CoUninitialize();
 		} else {
@@ -634,16 +977,22 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE prevInstance, LPWSTR cmdPara
 		}
 	}
 	if (!executed) {
-		ShellExecute(0, 0, (updateTo + exeName).c_str(), (L"-noupdate" + targs).c_str(), 0, SW_SHOWNORMAL);
+		ShellExecuteW(
+			0,
+			0,
+			(updateTo + exeName).c_str(),
+			(L"-noupdate" + targs).c_str(),
+			updateTo.empty() ? nullptr : updateTo.c_str(),
+			SW_SHOWNORMAL);
 	}
 
-	writeLog(L"Executed '" + exeName + L"', closing log and quitting..");
+	writeLog(L"Closing log and quitting..");
 	closeLog();
 
-	return 0;
+	return (needupdate && !updated) ? 1 : 0;
 }
 
-static const WCHAR *_programName = L"Telegram Desktop"; // folder in APPDATA, if current path is unavailable for writing
+static const WCHAR *_programName = L"64Gram"; // folder in APPDATA, if current path is unavailable for writing
 static const WCHAR *_exeName = L"Updater.exe";
 
 LPTOP_LEVEL_EXCEPTION_FILTER _oldWndExceptionFilter = 0;

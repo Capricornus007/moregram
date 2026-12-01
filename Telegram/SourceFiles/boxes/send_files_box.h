@@ -9,9 +9,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "base/flags.h"
 #include "data/data_msg_id.h"
-#include "ui/layers/box_content.h"
 #include "ui/chat/attach/attach_prepare.h"
 #include "ui/chat/attach/attach_send_files_way.h"
+#include "ui/layers/box_content.h"
 
 namespace style {
 struct ComposeControls;
@@ -314,7 +314,7 @@ private:
 	[[nodiscard]] auto prepareSendMenuCallback()
 		-> Fn<void(MenuAction, MenuDetails)>;
 
-	[[nodiscard]] TextWithTags fieldText() const;
+	[[nodiscard]] TextWithTags fieldText(bool unformatted = false) const;
 
 	const std::shared_ptr<ChatHelpers::Show> _show;
 	const style::ComposeControls &_st;

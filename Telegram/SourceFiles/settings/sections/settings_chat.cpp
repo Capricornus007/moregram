@@ -7,79 +7,79 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "settings/sections/settings_chat.h"
 
-#include "settings/settings_common_session.h"
-
+#include "base/platform/base_platform_info.h"
 #include "base/timer_rpl.h"
-#include "settings/settings_builder.h"
-#include "settings/sections/settings_advanced.h"
-#include "settings/sections/settings_main.h"
-#include "settings/sections/settings_privacy_security.h"
-#include "settings/sections/settings_shortcuts.h"
-#include "boxes/abstract_box.h"
 #include "boxes/peers/edit_peer_color_box.h"
+#include "boxes/abstract_box.h"
+#include "boxes/background_box.h"
+#include "boxes/background_preview_box.h"
 #include "boxes/connection_box.h"
 #include "boxes/reactions_settings_box.h"
 #include "boxes/stickers_box.h"
-#include "ui/boxes/confirm_box.h"
-#include "boxes/background_box.h"
-#include "boxes/background_preview_box.h"
-#include "dialogs/ui/dialogs_quick_action_context.h"
-#include "dialogs/dialogs_quick_action.h"
-#include "ui/boxes/choose_font_box.h"
-#include "ui/wrap/vertical_layout.h"
-#include "ui/wrap/slide_wrap.h"
-#include "ui/widgets/fields/input_field.h"
-#include "ui/widgets/buttons.h"
-#include "ui/widgets/checkbox.h"
-#include "ui/widgets/color_editor.h"
-#include "ui/widgets/labels.h"
-#include "ui/chat/attach/attach_extensions.h"
-#include "ui/chat/chat_style.h"
-#include "ui/chat/chat_theme.h"
-#include "ui/layers/generic_box.h"
-#include "ui/effects/radial_animation.h"
-#include "ui/style/style_palette_colorizer.h"
-#include "ui/toast/toast.h"
-#include "ui/image/image.h"
-#include "ui/painter.h"
-#include "ui/rect.h"
-#include "ui/vertical_list.h"
-#include "ui/ui_utility.h"
-#include "ui/widgets/menu/menu_add_action_callback.h"
-#include "history/view/history_view_quick_action.h"
-#include "lang/lang_keys.h"
-#include "lottie/lottie_icon.h"
-#include "window/themes/window_theme.h"
-#include "window/themes/window_themes_embedded.h"
-#include "window/themes/window_theme_editor_box.h"
-#include "window/themes/window_themes_cloud_list.h"
-#include "window/window_adaptive.h"
-#include "window/window_session_controller.h"
-#include "window/window_controller.h"
-#include "info/info_memento.h"
-#include "storage/localstorage.h"
-#include "core/file_utilities.h"
+#include "chat_helpers/emoji_sets_manager.h"
 #include "core/application.h"
 #include "core/core_settings.h"
-#include "data/data_session.h"
+#include "core/file_utilities.h"
 #include "data/data_cloud_themes.h"
 #include "data/data_file_origin.h"
 #include "data/data_message_reactions.h"
 #include "data/data_peer_values.h"
+#include "data/data_session.h"
 #include "data/data_user.h"
-#include "chat_helpers/emoji_sets_manager.h"
-#include "base/platform/base_platform_info.h"
-#include "support/support_common.h"
-#include "support/support_templates.h"
+#include "dialogs/ui/dialogs_quick_action_context.h"
+#include "dialogs/dialogs_quick_action.h"
+#include "history/view/history_view_quick_action.h"
+#include "info/info_memento.h"
+#include "lang/lang_keys.h"
+#include "lottie/lottie_icon.h"
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
 #include "mainwidget.h"
+#include "settings/sections/settings_advanced.h"
+#include "settings/sections/settings_main.h"
+#include "settings/sections/settings_privacy_security.h"
+#include "settings/sections/settings_shortcuts.h"
+#include "settings/settings_builder.h"
+#include "settings/settings_common_session.h"
+#include "storage/localstorage.h"
+#include "support/support_common.h"
+#include "support/support_templates.h"
+#include "ui/boxes/choose_font_box.h"
+#include "ui/boxes/confirm_box.h"
+#include "ui/chat/attach/attach_extensions.h"
+#include "ui/chat/chat_style.h"
+#include "ui/chat/chat_theme.h"
+#include "ui/effects/radial_animation.h"
+#include "ui/image/image.h"
+#include "ui/layers/generic_box.h"
+#include "ui/style/style_palette_colorizer.h"
+#include "ui/toast/toast.h"
+#include "ui/widgets/fields/input_field.h"
+#include "ui/widgets/menu/menu_add_action_callback.h"
+#include "ui/widgets/buttons.h"
+#include "ui/widgets/checkbox.h"
+#include "ui/widgets/color_editor.h"
+#include "ui/widgets/labels.h"
+#include "ui/wrap/slide_wrap.h"
+#include "ui/wrap/vertical_layout.h"
+#include "ui/painter.h"
+#include "ui/rect.h"
+#include "ui/ui_utility.h"
+#include "ui/vertical_list.h"
+#include "window/themes/window_theme.h"
+#include "window/themes/window_theme_editor_box.h"
+#include "window/themes/window_themes_cloud_list.h"
+#include "window/themes/window_themes_embedded.h"
+#include "window/window_adaptive.h"
+#include "window/window_controller.h"
+#include "window/window_session_controller.h"
+
 #include "styles/style_chat_helpers.h" // stickersRemove
-#include "styles/style_settings.h"
+#include "styles/style_dialogs.h"
 #include "styles/style_layers.h"
 #include "styles/style_menu_icons.h"
+#include "styles/style_settings.h"
 #include "styles/style_window.h"
-#include "styles/style_dialogs.h"
 
 #include <QAction>
 
@@ -93,6 +93,14 @@ constexpr auto kCustomColorButtonParts = 7;
 
 [[nodiscard]] bool IsSystemAccentColorSupported() {
 	return Window::Theme::SystemAccentColor().has_value();
+}
+
+constexpr auto kOmarchyThemeSyncKey = std::string_view("omarchy.theme.sync");
+
+[[nodiscard]] bool IsOmarchyPresent() {
+	return Platform::IsLinux() && (
+		QFile::exists(u"/usr/share/omarchy"_q)
+		|| QDir(QDir::homePath() + u"/.config/omarchy"_q).exists());
 }
 
 class ColorsPalette final {
@@ -2110,6 +2118,38 @@ void SetupDefaultThemes(
 		st::settingsCheckboxPadding);
 	systemAccentWrap->setDuration(0);
 
+	const auto isRussian = Lang::Id().startsWith(u"ru"_q);
+	const auto omarchySyncWrap = IsOmarchyPresent()
+		? container->add(
+			object_ptr<Ui::SlideWrap<Ui::Checkbox>>(
+				container,
+				object_ptr<Ui::Checkbox>(
+					container,
+					(isRussian
+						? u"Синхронизировать с темой Omarchy"_q
+						: u"Sync with Omarchy theme"_q),
+					Core::App().settings().readPref<bool>(kOmarchyThemeSyncKey, true),
+					st::settingsCheckbox)),
+			st::settingsCheckboxPadding)
+		: nullptr;
+	if (omarchySyncWrap) {
+		omarchySyncWrap->setDuration(0);
+		omarchySyncWrap->entity()->checkedChanges(
+		) | rpl::on_next([=](bool checked) {
+			Core::App().settings().writePref<bool>(kOmarchyThemeSyncKey, checked);
+			Local::writeSettings();
+			if (checked) {
+				const auto cachedTheme = QDir::homePath()
+					+ u"/.cache/omarchy/telegram.tdesktop-theme"_q;
+				if (QFile::exists(cachedTheme)) {
+					if (Window::Theme::Apply(cachedTheme)) {
+						Window::Theme::KeepApplied();
+					}
+				}
+			}
+		}, container->lifetime());
+	}
+
 	const auto chosen = [] {
 		const auto &object = Background()->themeObject();
 		if (object.cloud.id) {
@@ -2125,6 +2165,11 @@ void SetupDefaultThemes(
 	const auto group = std::make_shared<Ui::RadioenumGroup<Type>>(chosen());
 
 	const auto apply = [=](const Scheme &scheme) {
+		if (omarchySyncWrap && omarchySyncWrap->entity()->checked()) {
+			omarchySyncWrap->entity()->setChecked(false);
+			Core::App().settings().writePref<bool>(kOmarchyThemeSyncKey, false);
+			Local::writeSettings();
+		}
 		const auto isNight = [](const Scheme &scheme) {
 			const auto type = scheme.type;
 			return (type != Type::DayBlue) && (type != Type::Default);

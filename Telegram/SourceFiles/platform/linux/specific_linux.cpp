@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/update_checker.h"
 #include "core/version.h"
 #include "data/data_location.h"
+#include "platform/linux/widget_helper_linux.h"
 #include "window/window_controller.h"
 #include "webview/platform/linux/webview_linux_webkitgtk.h"
 
@@ -841,6 +842,8 @@ int psFixPrevious() {
 namespace Platform {
 
 void start() {
+	WidgetHelper::Hold();
+
 	QGuiApplication::setDesktopFileName([&] {
 		if (KSandbox::isFlatpak()) {
 			return qEnvironmentVariable("FLATPAK_ID");
@@ -848,8 +851,7 @@ void start() {
 
 		if (KSandbox::isSnap()) {
 			return qEnvironmentVariable("SNAP_INSTANCE_NAME")
-				+ '_'
-				+ cExeName();
+				+ u"_telegram-desktop"_q;
 		}
 
 		if (Core::Launcher::Instance().customWorkingDir()) {
@@ -890,6 +892,14 @@ void start() {
 		u"TD"_q).toStdString());
 
 	InstallLauncher();
+	if (cExeName() == u"64Gram"_q) {
+		const auto legacy = QFileInfo(cExeDir() + u"Telegram"_q);
+		if (legacy.isSymLink()
+			&& legacy.symLinkTarget() == cExeDir() + cExeName()
+			&& !QFile::remove(legacy.absoluteFilePath())) {
+			LOG(("Update Error: could not remove the legacy relaunch link."));
+		}
+	}
 }
 
 void finish() {

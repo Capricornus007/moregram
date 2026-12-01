@@ -13,12 +13,14 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "mainwidget.h"
 #include "mainwindow.h"
 #include "storage/localstorage.h"
+#include "tgw/tgw_runtime.h"
 #include "window/notifications_manager.h"
 #include "window/window_controller.h"
 #include "core/crash_reports.h"
 #include "core/crash_report_window.h"
 #include "core/application.h"
 #include "core/external_control.h"
+#include "window/themes/window_theme.h"
 #include "core/launcher.h"
 #include "core/local_url_handlers.h"
 #include "core/update_checker.h"
@@ -34,9 +36,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/effects/animations.h"
 #include "ui/style/style_core_palette.h"
 
-#ifdef Q_OS_MAC
+#ifdef Q_OS_MACOS
 #include "platform/mac/global_menu_mac.h"
-#endif // Q_OS_MAC
+#endif // Q_OS_MACOS
 
 #include <QtCore/QLockFile>
 #include <QtGui/QSessionManager>
@@ -117,9 +119,9 @@ bool Sandbox::QuitOnStartRequested = false;
 Sandbox::Sandbox(int &argc, char **argv)
 : QApplication(argc, argv)
 , _mainThreadId(QThread::currentThreadId()) {
-#ifdef Q_OS_MAC
+#ifdef Q_OS_MACOS
 	Platform::CreateGlobalMenu();
-#endif // Q_OS_MAC
+#endif // Q_OS_MACOS
 }
 
 int Sandbox::start() {
@@ -267,7 +269,7 @@ int Sandbox::stopRunningInstance() {
 void Sandbox::QuitWhenStarted() {
 	if (!QApplication::instance() || !Instance()._started) {
 		QuitOnStartRequested = true;
-	} else {
+	} else if (!Tgw::Runtime::IsExitPrevent(QuitWhenStarted)) {
 		// WHY: quit() on macOS since Qt 6.0 routes through [NSApp terminate:],
 		// and since Qt 6.7 even exit() emits aboutToQuit synchronously, which
 		// destroys windows mid-dispatch. So exit(0), deferred one loop tick.
@@ -354,17 +356,18 @@ void Sandbox::setupScreenScale() {
 }
 
 Sandbox::~Sandbox() {
-#ifdef Q_OS_MAC
+#ifdef Q_OS_MACOS
 	Platform::DestroyGlobalMenu();
-#endif // Q_OS_MAC
+#endif // Q_OS_MACOS
 }
 
 bool Sandbox::event(QEvent *e) {
 	if (e->type() == QEvent::Quit) {
-		if (Quitting()) {
+		if (!Quitting()) {
+			Quit(QuitReason::QtQuitEvent);
+		} else if (!Tgw::Runtime::IsExitPrevent(QuitWhenStarted)) {
 			return QCoreApplication::event(e);
 		}
-		Quit(QuitReason::QtQuitEvent);
 		e->ignore();
 		return false;
 	} else if (e->type() == QEvent::Close) {
@@ -398,6 +401,10 @@ void Sandbox::socketConnected() {
 	}
 	if (cQuit()) {
 		commands += u"CMD:quit;"_q;
+	} else if (!cApplyTheme().isEmpty()) {
+		commands += u"CMD:theme:"_q
+			+ QString::fromUtf8(QUrl::toPercentEncoding(cApplyTheme()))
+			+ ';';
 	} else if (cRefStartUrls().isEmpty()) {
 		commands += u"CMD:show;"_q;
 	}
@@ -787,6 +794,10 @@ bool Sandbox::notify(QObject *receiver, QEvent *e) {
 	if (QThread::currentThreadId() != _mainThreadId) {
 		return QApplication::notify(receiver, e);
 	}
+	if (e->type() == QEvent::ApplicationDeactivate
+		&& Test::KeepPopupsOnDeactivate()) {
+		return true;
+	}
 
 	const auto wrap = createEventNestingLevel();
 	if (e->type() == QEvent::UpdateRequest) {
@@ -902,6 +913,14 @@ uint64 Sandbox::execExternal(const QString &cmd) {
 		}
 	} else if (cmd == "quit") {
 		Quit();
+	} else if (cmd.startsWith(u"theme:"_q)) {
+		constexpr auto kOmarchyThemeSyncKey = std::string_view("omarchy.theme.sync");
+		if (Core::App().settings().readPref<bool>(kOmarchyThemeSyncKey, true)) {
+			const auto path = QUrl::fromPercentEncoding(cmd.mid(6).toUtf8());
+			if (Window::Theme::Apply(path)) {
+				Window::Theme::KeepApplied();
+			}
+		}
 	}
 	return 0;
 }

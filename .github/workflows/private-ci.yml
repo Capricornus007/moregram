@@ -120,7 +120,7 @@ jobs:
 
       - name: Verify build.
         run: |
-          test -f out/Debug/Telegram
+          test -f out/Debug/64Gram
           echo "Linux x64 Debug build succeeded."
 
   windows:
@@ -223,24 +223,9 @@ jobs:
         id: cache-libs
         uses: actions/cache/restore@v6
         with:
-          path: |
-            ${{ env.LibrariesPath }}\*
-            !${{ env.LibrariesPath }}\cache_keys
-            !${{ env.LibrariesPath }}\[qQ]t[_-]*
-            ${{ env.LibrariesPath }}\cache_keys\*
-            !${{ env.LibrariesPath }}\cache_keys\[qQ]t[_-]*
+          path: ${{ env.LibrariesPath }}
           key: ${{ runner.OS }}-win-debug-libs-${{ env.CACHE_KEY }}
           restore-keys: ${{ runner.OS }}-win-debug-libs-
-
-      - name: Qt cache.
-        id: cache-qt
-        uses: actions/cache/restore@v6
-        with:
-          path: |
-            ${{ env.LibrariesPath }}\[qQ]t[_-]*
-            ${{ env.LibrariesPath }}\cache_keys\[qQ]t[_-]*
-          key: ${{ runner.OS }}-win-debug-qt-${{ env.CACHE_KEY }}
-          restore-keys: ${{ runner.OS }}-win-debug-qt-
 
       - name: Libraries.
         run: |
@@ -261,22 +246,8 @@ jobs:
         if: steps.cache-libs.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
-          path: |
-            ${{ env.LibrariesPath }}\*
-            !${{ env.LibrariesPath }}\cache_keys
-            !${{ env.LibrariesPath }}\[qQ]t[_-]*
-            ${{ env.LibrariesPath }}\cache_keys\*
-            !${{ env.LibrariesPath }}\cache_keys\[qQ]t[_-]*
+          path: ${{ env.LibrariesPath }}
           key: ${{ steps.cache-libs.outputs.cache-primary-key }}
-
-      - name: Save Qt cache.
-        if: steps.cache-qt.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: |
-            ${{ env.LibrariesPath }}\[qQ]t[_-]*
-            ${{ env.LibrariesPath }}\cache_keys\[qQ]t[_-]*
-          key: ${{ steps.cache-qt.outputs.cache-primary-key }}
 
       - name: Telegram Desktop build.
         run: |
@@ -294,7 +265,7 @@ jobs:
 
       - name: Verify build.
         run: |
-          if not exist %TBUILD%\%REPO_NAME%\out\Debug\Telegram.exe exit /b 1
+          if not exist %TBUILD%\%REPO_NAME%\out\Debug\64Gram.exe exit /b 1
           echo Windows x64 Debug build succeeded.
 
   macos:
@@ -398,5 +369,5 @@ jobs:
 
       - name: Verify build.
         run: |
-          test -f $REPO_NAME/out/Debug/Telegram.app/Contents/MacOS/Telegram
+          test -f $REPO_NAME/out/Debug/64Gram.app/Contents/MacOS/64Gram
           echo "macOS ${{ matrix.arch }} Debug build succeeded."

@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/qt/qt_possible_keys.h"
 #include "core/application.h"
 #include "core/version.h"
+#include "lang/lang_keys.h"
 #include "mainwindow.h"
 #include "mainwidget.h"
 #include "window/window_controller.h"
@@ -77,7 +78,7 @@ const auto CommandByName = base::flat_map<QString, Command>{
 	{ u"lock_telegram"_q                 , Command::Lock },
 	{ u"minimize_telegram"_q             , Command::Minimize },
 	{ u"quit_telegram"_q                 , Command::Quit },
-	{ u"global_search"_q     , Command::GlobalSearch },
+	{ u"global_search"_q                 , Command::GlobalSearch },
 	{ u"reopen_closed_window"_q          , Command::ReopenClosedWindow },
 	{ u"close_other_windows"_q           , Command::CloseOtherWindows },
 
@@ -138,6 +139,7 @@ const auto CommandByName = base::flat_map<QString, Command>{
 	{ u"message"_q                       , Command::JustSendMessage },
 	{ u"message_silently"_q              , Command::SendSilentMessage },
 	{ u"message_scheduled"_q             , Command::ScheduleMessage },
+	{ u"message_unformatted"_q           , Command::SendUnformatted },
 	{ u"ai_compose_apply"_q              , Command::ComposeAiApplyInPlace },
 	{ u"show_rich_editor"_q              , Command::ShowRichEditor },
 	{ u"toggle_webpage_preview"_q        , Command::ToggleWebPagePreview },
@@ -147,8 +149,8 @@ const auto CommandByName = base::flat_map<QString, Command>{
 	{ u"record_round"_q                  , Command::RecordRound },
 	{ u"show_admin_log"_q                , Command::ShowAdminLog },
 	//
-	{ u"fast_forward"_q      , Command::FastForward },
-	{ u"fast_copy"_q         , Command::FastCopy },
+	{ u"fast_forward"_q                  , Command::FastForward },
+	{ u"fast_copy"_q                     , Command::FastCopy },
 };
 
 const base::flat_map<Command, QString> &CommandNames() {
@@ -278,7 +280,7 @@ void WriteDefaultCustomFile() {
 	auto output = QFile(path);
 	if (input.open(QIODevice::ReadOnly)
 		&& output.open(QIODevice::WriteOnly)) {
-#ifdef Q_OS_MAC
+#ifdef Q_OS_MACOS
 		auto text = qs(input.readAll());
 		const auto note = R"(
 // Note:
@@ -293,7 +295,7 @@ void WriteDefaultCustomFile() {
 		output.write(text.toUtf8());
 #else
 		output.write(input.readAll());
-#endif // !Q_OS_MAC
+#endif // !Q_OS_MACOS
 	}
 }
 
@@ -528,7 +530,7 @@ void Manager::fillDefaults() {
 	set(u"ctrl+l"_q                  , Command::Lock);
 	set(u"ctrl+m"_q                  , Command::Minimize);
 	set(u"ctrl+q"_q                  , Command::Quit);
-	set(qsl("ctrl+t"), Command::GlobalSearch);
+	set(qsl("ctrl+t")                , Command::GlobalSearch);
 	set(u"ctrl+shift+t"_q            , Command::ReopenClosedWindow);
 	set(u"ctrl+shift+w"_q            , Command::CloseOtherWindows);
 
@@ -593,6 +595,11 @@ void Manager::fillDefaults() {
 	set(u"alt+f"_q                   , Command::FastForward);
 	set(u"alt+c"_q                   , Command::FastCopy);
 
+	set(u"alt+f"_q                   , Command::FastForward);
+	set(u"alt+c"_q                   , Command::FastCopy);
+	set(u"alt+return"_q              , Command::SendUnformatted);
+	set(u"alt+enter"_q               , Command::SendUnformatted);
+	
 	_defaults = keysCurrents();
 }
 
@@ -1118,7 +1125,28 @@ bool AllowWithoutModifiers(int key) {
 }
 
 QString ToDisplayString(const QKeySequence &sequence) {
-	auto result = sequence.toString();
+	static const auto names = QRegularExpression(
+		u"(?<=^|[+ ])(Up|Down|Left|Right|Space)(?=$|[+,])"_q);
+	auto result = QString();
+	const auto text = sequence.toString();
+	auto from = 0;
+	auto matches = names.globalMatch(text);
+	while (matches.hasNext()) {
+		const auto match = matches.next();
+		const auto name = match.capturedView(1);
+		result += QStringView(text).mid(from, match.capturedStart() - from);
+		result += (name == u"Up"_q)
+			? QString(QChar(0x2191))
+			: (name == u"Down"_q)
+			? QString(QChar(0x2193))
+			: (name == u"Left"_q)
+			? QString(QChar(0x2190))
+			: (name == u"Right"_q)
+			? QString(QChar(0x2192))
+			: tr::lng_keys_legend_space(tr::now);
+		from = match.capturedEnd();
+	}
+	result += QStringView(text).mid(from);
 	if (!Platform::IsMac()) {
 		return result;
 	}

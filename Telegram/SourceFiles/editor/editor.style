@@ -394,8 +394,6 @@ videoEditorAboutMargin: margins(10px, 10px, 10px, 0px);
 videoEditorBarButtonRippleSkip: 5px;
 videoEditorCaptionSkip: 8px;
 
-storyCaptionBg: storiesComposeBg;
-storyCaptionRadius: 21px;
 storyCaptionHeightMin: 42px;
 storyCaptionEmojiLeft: 0px;
 storyCaptionFieldSkip: 2px;

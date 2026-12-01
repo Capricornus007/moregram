@@ -345,7 +345,6 @@ walletDetailsTickerLabel: FlatLabel(walletDetailsAmountMinorLabel) {
 }
 walletDetailsAmountMinorSkip: 6px;
 walletDetailsTickerSkip: 6px;
-walletDetailsIconMargin: margins(6px, -2px, 0px, 0px);
 walletDetailsLottieSize: 52px;
 walletDetailsLottieSkip: 4px;
 walletDetailsAmountTopSkip: 24px;
@@ -436,7 +435,6 @@ walletSendUserAmountField: InputField(defaultInputField) {
 walletSendUserTickerLabel: FlatLabel(walletDetailsAmountMinorLabel) {
 	textFg: windowSubTextFg;
 }
-walletSendUserCaretSkip: 2px;
 walletSendUserAmountLabel: FlatLabel(defaultFlatLabel) {
 	textFg: windowSubTextFg;
 	style: TextStyle(defaultTextStyle) {

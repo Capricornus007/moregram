@@ -234,7 +234,6 @@ membersInnerDropdown: InnerDropdown(defaultInnerDropdown) {
 	scrollPadding: margins(0px, 3px, 0px, 3px);
 }
 
-
 historySendStateSpace: 24px;
 historySendStatePosition: point(-17px, -19px);
 historyShortcutStateSpace: 18px;
@@ -437,7 +436,6 @@ msgVoicePlaybackMinorBlobMaxRadius: 28px;
 msgVoicePlaybackMajorBlobMinRadius: 26px;
 msgVoicePlaybackMajorBlobMaxRadius: 29px;
 
-
 historyTranscribeSkip: 10px;
 historyTranscribeSize: size(28px, 22px);
 historyTranscribeRadius: 4px;
@@ -527,7 +525,6 @@ historyMapPinShadow: BoxShadow {
 	opacity: 0.29;
 }
 
-
 webPageTitleFont: semiboldFont;
 webPageTitleStyle: semiboldTextStyle;
 webPageSponsoredHintFont: font(10px);
@@ -582,7 +579,6 @@ historyAudioDownloadSize: 20px;
 historyAudioRadialLine: 2px;
 historyAudioDownloadShift: 28px;
 
-
 historyGroupCallUserpics: GroupCallUserpics {
 	size: 32px;
 	shift: 12px;
@@ -593,7 +589,6 @@ historyGroupCallBlobMinRadius: 23px;
 historyGroupCallBlobMaxRadius: 25px;
 
 largeEmojiSize: 36px;
-largeEmojiOutline: 1px;
 largeEmojiPadding: margins(0px, 0px, 0px, 0px);
 largeEmojiSkip: 4px;
 
@@ -937,7 +932,6 @@ chatSuggestChangeIcon: IconEmoji {
 	padding: margins(0px, -2px, 0px, 0px);
 }
 
-
 repliesEmptyIcon: icon{{ "chat/large_quickreply", msgServiceFg }};
 greetingEmptyIcon: icon{{ "chat/large_welcome-56x52", msgServiceFg, margins(12px, 4px, 12px, 4px) }};
 awayEmptyIcon: icon{{ "chat/large_away", msgServiceFg }};
@@ -1148,7 +1142,6 @@ chatUniqueButtonPadding: margins(12px, 5px, 12px, 26px);
 
 markupWebview: icon {{ "chat/markup_webview", windowFg }};
 
-
 swipeBackSize: 150px;
 
 chatTabsToggle: IconButton(defaultIconButton) {
@@ -1298,7 +1291,6 @@ saveMusicInfoMenu: Menu(defaultMenu) {
 	itemPadding: margins(17px, 4px, 17px, 3px);
 }
 
-
 birthdaySuggestStickerWidth: 236px;
 birthdaySuggestStickerSize: 96px;
 birthdaySuggestStickerPadding: margins(10px, 16px, 10px, 4px);
@@ -1311,7 +1303,6 @@ messageGiftIconSkip: 30px;
 
 newChatIcon: icon{{ "chat/new_topic", windowFgActive }};
 newChatIconPadding: margins(2px, 2px, 2px, 2px);
-
 
 managedBotImageWidth: 280px;
 managedBotImageHeight: 140px;

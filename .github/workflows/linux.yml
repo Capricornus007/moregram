@@ -205,7 +205,7 @@ jobs:
           $IMAGE_TAG \
           env -u CCACHE_DISABLE /usr/src/tdesktop/Telegram/build/docker/centos_env/build.sh \
           -D CMAKE_CONFIGURATION_TYPES=Release \
-          -D CMAKE_CXX_FLAGS_RELEASE="-O3 -DNDEBUG -Wno-error=aggressive-loop-optimizations -Wno-error=dangling-pointer -Wno-error=unused-function" \
+          -D CMAKE_CXX_FLAGS_RELEASE="-O3 -DNDEBUG -Wno-error=aggressive-loop-optimizations -Wno-error=dangling-pointer -Wno-error=unused-function -Wno-error=deprecated-declarations" \
           -D CMAKE_COMPILE_WARNING_AS_ERROR=ON \
           -D TDESKTOP_API_TEST=OFF \
           -D TDESKTOP_API_ID="$TDESKTOP_API_ID" \

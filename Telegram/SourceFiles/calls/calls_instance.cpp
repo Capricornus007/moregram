@@ -936,15 +936,6 @@ bool Instance::minimizeCurrentActiveCall() {
 	return false;
 }
 
-void Instance::setVoiceChatPinned(bool isPinned) {
-	if (inCall() && _currentCallPanel->isActive()) {
-		_currentCallPanel->pinToTop(isPinned);
-	} else if (inGroupCall() && _currentGroupCallPanel->isActive()) {
-		_currentGroupCallPanel->pinToTop(isPinned);
-	}
-}
-
-
 bool Instance::toggleFullScreenCurrentActiveCall() {
 	if (inCall() && _currentCallPanel->isActive()) {
 		_currentCallPanel->toggleFullScreen();

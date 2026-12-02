@@ -170,41 +170,6 @@ rpl::producer<bool> Window::maximizeRequests() const {
 	return _maximizeRequests.events();
 }
 
-bool Window::pinnedOnTop() const {
-	const auto handle = window()->windowHandle();
-	return handle && (handle->flags() & Qt::WindowStaysOnTopHint);
-}
-
-void Window::setPinnedOnTop(bool pinned) {
-	if (const auto handle = window()->windowHandle()) {
-		handle->setFlag(Qt::WindowStaysOnTopHint, pinned);
-	}
-}
-
-bool Window::unpinFromTopMaximized() {
-#ifdef Q_OS_WIN
-	// Changing the flag recreates the window, so while it is maximized
-	// only the z-order is dropped and the flag is reset on restoring.
-	if (const auto handle = window()->windowHandle()) {
-		SetWindowPos(
-			reinterpret_cast<HWND>(handle->winId()),
-			HWND_NOTOPMOST,
-			0,
-			0,
-			0,
-			0,
-			(SWP_NOMOVE
-				| SWP_NOSIZE
-				| SWP_NOOWNERZORDER
-				| SWP_FRAMECHANGED
-				| SWP_NOACTIVATE));
-	}
-	return true;
-#else // Q_OS_WIN
-	return false;
-#endif // Q_OS_WIN
-}
-
 base::weak_ptr<Ui::Toast::Instance> Window::showToast(
 		const QString &text,
 		crl::time duration) {

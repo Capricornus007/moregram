@@ -61,10 +61,6 @@ public:
 	[[nodiscard]] bool controlsHasHitTest(QPoint widgetPoint) const;
 	[[nodiscard]] rpl::producer<bool> maximizeRequests() const;
 
-	[[nodiscard]] bool pinnedOnTop() const;
-	void setPinnedOnTop(bool pinned);
-	[[nodiscard]] bool unpinFromTopMaximized();
-
 	void raiseLayers();
 	[[nodiscard]] const Ui::LayerWidget *topShownLayer() const;
 

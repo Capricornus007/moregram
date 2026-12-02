@@ -141,7 +141,6 @@ inline void ValidateScale() {
 }
 
 DeclareSetting(bool, EnhancedFirstRun);
-DeclareSetting(bool, VoiceChatPinned);
 DeclareSetting(QList<int64>, BlockList);
 typedef QHash<QString, QVariant> EnhancedSetting;
 DeclareSetting(EnhancedSetting, EnhancedOptions);

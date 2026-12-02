@@ -301,16 +301,6 @@ void Panel::minimize() {
 	window()->setWindowState(window()->windowState() | Qt::WindowMinimized);
 }
 
-void Panel::pinToTop(bool isPinned) {
-	if (isPinned) {
-		window()->setWindowFlags(Qt::WindowStaysOnTopHint);
-		window()->show();
-	} else {
-		window()->setWindowFlags((window()->windowFlags() & ~Qt::WindowStaysOnTopHint));
-		window()->show();
-	}
-}
-
 void Panel::close() {
 	window()->close();
 }
@@ -614,9 +604,6 @@ void Panel::initControls() {
 	createMessageButton();
 	refreshLeftButton();
 	refreshVideoButtons();
-	if (!Platform::IsWayland()) {
-		createPinOnTop();
-	}
 	if (_call->rtmp()) {
 		setupFullScreenBehavior();
 	}
@@ -1230,9 +1217,6 @@ void Panel::raiseControls() {
 	if (_recordingMark) {
 		_recordingMark->raise();
 	}
-	if (_pinOnTop) {
-		_pinOnTop->raise();
-	}
 	if (_titleColumn) {
 		_titleColumn->raise();
 	}
@@ -1466,7 +1450,6 @@ std::vector<not_null<Ui::IconButton*>> Panel::titleButtons() const {
 	auto result = std::vector<not_null<Ui::IconButton*>>();
 	// Ordered from the system buttons outward; the placement walk relies on it.
 	const auto buttons = {
-		_pinOnTop.data(),
 		_titleColumn.data(),
 		_titleMenu.data()
 	};
@@ -1480,64 +1463,6 @@ std::vector<not_null<Ui::IconButton*>> Panel::titleButtons() const {
 
 QRect Panel::titleButtonRect(not_null<Ui::IconButton*> button) const {
 	return QRect(button->mapTo(widget().get(), QPoint()), button->size());
-}
-
-void Panel::createPinOnTop() {
-	const auto wrap = _window->controlsWrap();
-	_pinOnTop.create(
-		wrap ? wrap : widget().get(),
-		wrap ? st::groupCallTitlePinOnTop : st::groupCallPinOnTop);
-	const auto pinnedIcon = wrap
-		? &st::groupCallTitlePinnedIcon
-		: &st::groupCallPinnedOnTop;
-	const auto pinnedIconOver = wrap
-		? &st::groupCallTitlePinnedIconOver
-		: &st::groupCallPinnedOnTop;
-	const auto updateIcon = [=](bool pinned) {
-		_pinOnTop->setIconOverride(
-			pinned ? pinnedIcon : nullptr,
-			pinned ? pinnedIconOver : nullptr);
-	};
-	const auto pin = [=](bool pin) {
-		_window->setPinnedOnTop(pin);
-		updateIcon(pin);
-	};
-	updateIcon(_window->pinnedOnTop());
-
-	_fullScreenOrMaximized.value(
-	) | rpl::on_next([=](bool fullScreenOrMaximized) {
-		_pinOnTop->setVisible(!fullScreenOrMaximized);
-		if (!fullScreenOrMaximized) {
-			if (_unpinnedMaximized) {
-				_unpinnedMaximized = false;
-				pin(false);
-			}
-		} else if (_window->pinnedOnTop()) {
-			if (_window->unpinFromTopMaximized()) {
-				_unpinnedMaximized = true;
-			} else {
-				pin(false);
-			}
-		}
-	}, _pinOnTop->lifetime());
-
-	_pinOnTop->setClickedCallback([=] {
-		const auto now = !_window->pinnedOnTop();
-		pin(now);
-		uiShow()->showToast({
-			.text = { _call->rtmp()
-				? (now
-					? tr::lng_group_call_pinned_on_top(tr::now)
-					: tr::lng_group_call_unpinned_on_top(tr::now))
-				: (now
-					? tr::lng_call_window_pinned_on_top(tr::now)
-					: tr::lng_call_window_unpinned_on_top(tr::now)) },
-			.iconLottie = now ? u"toast/pin"_q : u"toast/unpin"_q,
-			.iconLottieSize = st::toastLottieIconSize,
-		});
-	});
-
-	updateControlsGeometry();
 }
 
 void Panel::createTitleMenu() {

@@ -91,7 +91,6 @@ public:
 	void migrationInviteUsers(std::vector<InviteRequest> users);
 
 	void minimize();
-	void pinToTop(bool isPinned);
 	void toggleFullScreen();
 	void toggleFullScreen(bool fullscreen);
 	void close();
@@ -166,7 +165,6 @@ private:
 	void refreshVideoButtons(
 		std::optional<bool> overrideWideMode = std::nullopt);
 	void refreshTopButton();
-	void createPinOnTop();
 	void createTitleMenu();
 	void createTitleColumn();
 	void toggleMembersColumn();
@@ -220,7 +218,6 @@ private:
 	std::shared_ptr<Window> _window;
 	rpl::variable<PanelMode> _mode;
 	rpl::variable<bool> _fullScreenOrMaximized = false;
-	bool _unpinnedMaximized = false;
 	bool _rtmpFull = false;
 
 	rpl::lifetime _callLifetime;
@@ -232,7 +229,6 @@ private:
 	object_ptr<Ui::FlatLabel> _subtitle = { nullptr };
 	object_ptr<Ui::AbstractButton> _recordingMark = { nullptr };
 	object_ptr<Ui::IconButton> _menuToggle = { nullptr };
-	object_ptr<Ui::IconButton> _pinOnTop = { nullptr };
 	object_ptr<Ui::IconButton> _titleColumn = { nullptr };
 	object_ptr<Ui::IconButton> _titleMenu = { nullptr };
 	object_ptr<Ui::DropdownMenu> _menu = { nullptr };

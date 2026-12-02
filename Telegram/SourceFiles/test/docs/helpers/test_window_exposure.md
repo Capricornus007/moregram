@@ -21,7 +21,7 @@ the focus window, and a refusal. `KeepWindowExposed(widget)` returns that
 reading taken before its call - so `exposed`, `active` and `stayOnTop` are the
 values before it - and on macOS then sets `Qt::WindowStaysOnTopHint` on the
 `QWindow` (`NSModalPanelWindowLevel`; no ordering, key-window or activation
-call, the same call `Calls::Window::setPinnedOnTop` makes), with `applied=1`
+call), with `applied=1`
 only when this call set the hint, so a window that already carries it gets
 nothing applied. It never waits: call it, wait for `isExposed()` in a pure
 `until`, then ask for the repaint you need - a re-exposed window with nothing

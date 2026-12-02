@@ -33,7 +33,6 @@ class BoxContent;
 class LayerWidget;
 enum class LayerOption;
 using LayerOptions = base::flags<LayerOption>;
-class IconButton;
 class CallButton;
 class LayerManager;
 class FlatLabel;
@@ -89,7 +88,6 @@ public:
 
 	void showAndActivate();
 	void minimize();
-	void pinToTop(bool isPinned);
 	void toggleFullScreen();
 	void replaceCall(not_null<Call*> call);
 	void savePanelGeometry();
@@ -166,8 +164,6 @@ private:
 	void hideControlsForRating();
 	[[nodiscard]] QRect hangupCircleRect() const;
 	[[nodiscard]] QRect rateCloseRect() const;
-	void createPinOnTop();
-	[[nodiscard]] QRect pinOnTopRect() const;
 	void toggleFullScreen(bool fullscreen);
 	void createRemoteAudioMute();
 	void createRemoteLowBattery();
@@ -208,7 +204,6 @@ private:
 	base::unique_qptr<Ui::FadeWrap<Ui::CallButton>> _mute;
 	Ui::CallButton *_audioDeviceToggle = nullptr;
 	base::unique_qptr<Ui::FadeWrap<Ui::CallButton>> _addPeople;
-	base::unique_qptr<Ui::IconButton> _pinOnTop;
 	object_ptr<Ui::ImportantTooltip> _buttonTooltip = { nullptr };
 	QPointer<Ui::CallButton> _buttonTooltipFor;
 	bool _buttonLabelsShown = true;
@@ -235,7 +230,6 @@ private:
 	base::Timer _controlsShownForceTimer;
 	std::unique_ptr<QObject> _hideControlsFilter;
 	bool _hideControlsRequested = false;
-	bool _unpinnedMaximized = false;
 	rpl::variable<bool> _fullScreenOrMaximized;
 	Ui::Animations::Simple _controlsShownAnimation;
 	bool _controlsShownForce = false;

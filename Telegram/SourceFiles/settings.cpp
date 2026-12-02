@@ -66,7 +66,6 @@ int32 gAutoDownloadAudio = 0;
 int32 gAutoDownloadGif = 0;
 
 bool gEnhancedFirstRun = true;
-bool gVoiceChatPinned = false;
 QList<int64> gBlockList;
 EnhancedSetting gEnhancedOptions;
 

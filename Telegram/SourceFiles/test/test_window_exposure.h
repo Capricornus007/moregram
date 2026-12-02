@@ -53,9 +53,8 @@ class Runner;
 // widget->window()->windowHandle(). On a shown macOS window
 // QCocoaWindow::setWindowFlags re-applies the style mask and the window
 // level - NSModalPanelWindowLevel, above every application's ordinary
-// windows - and calls no ordering, key-window or activation API; product
-// makes the same call on the shown call window
-// (Calls::Window::setPinnedOnTop). Banned here, and in every caller that
+// windows - and calls no ordering, key-window or activation API.
+// Banned here, and in every caller that
 // relies on this to stay off the owner's keyboard:
 // QWidget::setWindowFlag(s) on a shown widget (it re-parents and hides the
 // window, QWidgetPrivate::setWindowFlags), raise() (QCocoaWindow::raise orders
@@ -91,9 +90,8 @@ class Runner;
 // The undo. RestoreWindowExposure clears the hint only when that reading
 // applied it: a call that found the hint already set applies nothing, so
 // its undo leaves the product's own hint alone. It is idempotent and safe
-// after the window is gone. Undo before teardown and before reading
-// anything the product derives from the hint - Calls::Window::pinnedOnTop()
-// reads handle->flags(). QWidget::windowFlags() never carries the helper's
+// after the window is gone. Undo before teardown. QWidget::windowFlags()
+// never carries the helper's
 // hint, and a later QWidget::create() re-applies the widget's own flags to
 // a fresh QWindow, so a recreated native window loses it. While applied the
 // window floats above every application's ordinary windows, where a click

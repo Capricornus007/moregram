@@ -129,7 +129,6 @@ public:
 		-> std::shared_ptr<tgcalls::VideoCaptureInterface>;
 	void requestPermissionsOrFail(Fn<void()> onSuccess, bool video = true);
 
-	void setVoiceChatPinned(bool isPinned);
 	void registerConferenceInvite(
 		CallId conferenceId,
 		not_null<UserData*> user,

@@ -694,9 +694,6 @@ void Experimental::fillTopBarMenu(const Ui::Menu::MenuCallback &addAction) {
 			});
 		},
 		&st::menuIconCopy);
-	const auto reload = [=] {
-		_reloadOptionsRequests.fire({});
-	};
 	addAction(
 		tr::lng_settings_experimental_import(tr::now),
 		[=] {

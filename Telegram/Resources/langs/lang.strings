@@ -9604,6 +9604,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_settings_stereo_mode" = "Enable Stereo Mode";
 "lng_settings_radio_controller" = "Radio controller";
 "lng_settings_auto_unmute" = "Auto unmute";
+"lng_settings_other" = "Other";
+"lng_settings_hide_all_chats" = "Hide \"All chats\" folder";
 "lng_settings_replace_edit_button" = "Replace \"Edit\" button by Saved Messages";
 "lng_settings_disable_link_warning" = "Disable open link warning";
 "lng_settings_hide_messages" = "Hide messages from blocked user";

@@ -1443,7 +1443,7 @@ void TopBarWidget::updateControlsVisibility() {
 		auto empty = true;
 		const auto callback = [&](const Ui::Menu::MenuCallback::Args&) {
 			empty = false;
-			return (QAction*)nullptr;
+			return (Ui::Menu::ItemBase*)nullptr;
 		};
 		Window::FillDialogsEntryMenu(
 			_controller,

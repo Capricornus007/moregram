@@ -3964,7 +3964,7 @@ void Widget::addFieldBlockFormatActions(not_null<QMenu*> menu) {
 		return (tab >= 0) ? text.left(tab) : text;
 	};
 	auto submenu = (QMenu*)nullptr;
-	for (const auto action : menu->actions()) {
+	for (const auto action : menu->items()) {
 		if (const auto candidate = action->menu()) {
 			if (baseText(action->text()) == formattingText) {
 				submenu = candidate;
@@ -3988,7 +3988,7 @@ void Widget::addFieldBlockFormatActions(not_null<QMenu*> menu) {
 	const auto monospaceText = tr::lng_menu_formatting_monospace(tr::now);
 	const auto monospaceShortcut = Ui::kMonospaceSequence.toString(
 		QKeySequence::NativeText);
-	for (const auto action : submenu->actions()) {
+	for (const auto action : submenu->items()) {
 		if (!action->isSeparator()
 			&& baseText(action->text()) == monospaceText
 			&& shortcutText(action->text()) == monospaceShortcut) {
@@ -3998,7 +3998,7 @@ void Widget::addFieldBlockFormatActions(not_null<QMenu*> menu) {
 		}
 	}
 	const auto before = [&] {
-		for (const auto action : submenu->actions()) {
+		for (const auto action : submenu->items()) {
 			if (action->isSeparator()) {
 				return action;
 			}
@@ -4046,7 +4046,7 @@ void Widget::handleFieldContextMenuRequest(
 			const auto tab = text.indexOf(QChar('\t'));
 			return (tab >= 0) ? text.mid(tab + 1) : QString();
 		};
-		for (const auto action : request.menu->actions()) {
+		for (const auto action : request.menu->items()) {
 			if (!action->isSeparator()
 				&& !selectAllShortcut.isEmpty()
 				&& shortcutText(action->text()) == selectAllShortcut) {
@@ -4102,14 +4102,13 @@ void Widget::handleFieldContextMenuRequest(
 		const auto popupMenu = popup->menu();
 		auto position = 0;
 		const auto addSubmenu = [&](const QString &text, const auto &fill) {
-			const auto action = new QAction(text, popupMenu.get());
-			action->setMenu(new QMenu(popupMenu.get()));
-			popup->insertAction(
+			const auto action = popup->insertAction(
 				position++,
 				base::make_unique_q<Ui::Menu::Action>(
 					popupMenu,
 					popupMenu->st(),
-					action,
+					text,
+					nullptr,
 					nullptr,
 					nullptr));
 			const auto submenu = popup->ensureSubmenu(
@@ -4139,15 +4138,12 @@ void Widget::handleFieldContextMenuRequest(
 				});
 		}
 		if (position > 0) {
-			const auto separator = new QAction(popupMenu.get());
-			separator->setSeparator(true);
 			popup->insertAction(
 				position,
 				base::make_unique_q<Ui::Menu::Separator>(
 					popupMenu,
 					popupMenu->st(),
-					popupMenu->st().separator,
-					separator));
+					popupMenu->st().separator));
 		}
 	});
 }

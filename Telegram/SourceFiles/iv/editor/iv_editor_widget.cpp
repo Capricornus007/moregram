@@ -3964,7 +3964,7 @@ void Widget::addFieldBlockFormatActions(not_null<QMenu*> menu) {
 		return (tab >= 0) ? text.left(tab) : text;
 	};
 	auto submenu = (QMenu*)nullptr;
-	for (const auto action : menu->items()) {
+	for (const auto action : menu->actions()) {
 		if (const auto candidate = action->menu()) {
 			if (baseText(action->text()) == formattingText) {
 				submenu = candidate;
@@ -3988,7 +3988,7 @@ void Widget::addFieldBlockFormatActions(not_null<QMenu*> menu) {
 	const auto monospaceText = tr::lng_menu_formatting_monospace(tr::now);
 	const auto monospaceShortcut = Ui::kMonospaceSequence.toString(
 		QKeySequence::NativeText);
-	for (const auto action : submenu->items()) {
+	for (const auto action : submenu->actions()) {
 		if (!action->isSeparator()
 			&& baseText(action->text()) == monospaceText
 			&& shortcutText(action->text()) == monospaceShortcut) {
@@ -3998,7 +3998,7 @@ void Widget::addFieldBlockFormatActions(not_null<QMenu*> menu) {
 		}
 	}
 	const auto before = [&] {
-		for (const auto action : submenu->items()) {
+		for (const auto action : submenu->actions()) {
 			if (action->isSeparator()) {
 				return action;
 			}
@@ -4046,7 +4046,7 @@ void Widget::handleFieldContextMenuRequest(
 			const auto tab = text.indexOf(QChar('\t'));
 			return (tab >= 0) ? text.mid(tab + 1) : QString();
 		};
-		for (const auto action : request.menu->items()) {
+		for (const auto action : request.menu->actions()) {
 			if (!action->isSeparator()
 				&& !selectAllShortcut.isEmpty()
 				&& shortcutText(action->text()) == selectAllShortcut) {

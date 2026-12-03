@@ -6399,12 +6399,7 @@ bool OverlayWidget::contentNeedsScreenshotProtection() const {
 }
 
 void OverlayWidget::refreshScreenshotProtection(bool carry) {
-	const auto screenshotProtected = carry
-		|| contentNeedsScreenshotProtection();
-	if (_screenshotProtected == screenshotProtected) {
-		return;
-	}
-	_screenshotProtected = screenshotProtected;
+	_screenshotProtected = carry || contentNeedsScreenshotProtection();
 	Platform::SetWindowScreenshotProtection(
 		_window,
 		_screenshotProtected);

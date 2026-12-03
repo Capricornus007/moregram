@@ -70,10 +70,15 @@ jobs:
 
     steps:
       - name: Clone.
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
-          fetch-depth: 256
+          # 0 = 完整歷史。先前 256 的 shallow 深度讓「Compute pacman VCS version」
+          # 的 git merge-base --is-ancestor 失效：version.h 的 AppVersionStr
+          # 對應的 tag（v7.3.4）物件讀得到，但它到 HEAD 之間已有 3342 個 commit，
+          # 中間祖先不在 shallow 歷史裡 → 誤判「not an ancestor」→ 整輪 exit 1
+          # （2026-11-24 起連續 20+ 次失敗都同這個根因）。
+          fetch-depth: 0
           fetch-tags: true
 
       - name: Compute pacman VCS version.

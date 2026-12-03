@@ -23,8 +23,10 @@ namespace {
 constexpr auto kKillSessionTimeout = 15 * crl::time(1000);
 constexpr auto kStartSessionsCount = 1;
 constexpr auto kMaxSessionsCount = 8;
-constexpr auto kMaxTaskDataParts = 2 * kMaxSessionsCount
-	* (kMaxWaitedInSession / kDownloadPartSize);
+// Upstream bounds each task to (kMaxWaitedInSession / kDownloadPartSize) parts.
+// Our MaxWaitedInSession() peaks at 4 MB (4 * 1 MB parts), so at most 4 parts
+// are parked per session; kMaxSessionsCount sessions x 2 for CDN hash requests.
+constexpr auto kMaxTaskDataParts = 2 * kMaxSessionsCount * 4;
 constexpr auto kMaxTrackedSessionRemoves = 64;
 constexpr auto kRetryAddSessionTimeout = 8 * crl::time(1000);
 constexpr auto kRetryAddSessionSuccesses = 3;

@@ -70,7 +70,7 @@ jobs:
 
     steps:
       - name: Clone.
-      - uses: actions/checkout@v7
+        uses: actions/checkout@v7
         with:
           submodules: recursive
           # 0 = 完整歷史。先前 256 的 shallow 深度讓「Compute pacman VCS version」

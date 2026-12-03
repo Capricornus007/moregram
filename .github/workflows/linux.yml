@@ -248,8 +248,15 @@ jobs:
       - name: Check.
         if: env.ONLY_CACHE == 'false'
         run: |
-          filePath="out/Release/Telegram"
-          if test -f "$filePath"; then
+          # 上游 build.sh 產出的 binary 路徑隨版本改過：舊版在 out/Release/Telegram，
+          # 現在（gram64 之後）是 out/Telegram/Telegram。兩種都收，否則明明編譯成功
+          # 卻在這裡報「output file does not exist」（run 47065691178 實測：step 12
+          # Docker 編譯 success、只有這一步紅）。
+          filePath=""
+          for candidate in out/Release/Telegram out/Telegram/Telegram out/Telegram/bin/Telegram; do
+            if test -f "$candidate"; then filePath="$candidate"; break; fi
+          done
+          if test -n "$filePath"; then
             echo "Build successfully done! :)"
 
             size=$(stat -c %s "$filePath")
